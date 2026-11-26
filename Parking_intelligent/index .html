@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Pointages | P Monitoring</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17233b;
+      --muted: #78849a;
+      --line: #e8edf4;
+      --surface: #fff;
+      --canvas: #f5f7fb;
+      --blue: #3569e8;
+      --blue-dark: #2453c7;
+      --green: #15966a;
+      --green-soft: #e7f7f0;
+      --amber: #bf7a13;
+      --amber-soft: #fff5df;
+      --shadow: 0 10px 30px rgba(30, 48, 82, .055);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 3px solid rgba(53, 105, 232, .25);
+      outline-offset: 2px;
+    }
+
+    .topbar {
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 0 30px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand-area, .brand-title, .top-actions, .admin-button { display: flex; align-items: center; }
+    .brand-area { gap: 15px; min-width: 0; }
+    .brand-mark {
+      width: 43px;
+      height: 43px;
+      display: grid;
+      place-items: center;
+      border-radius: 13px;
+      color: #fff;
+      background: linear-gradient(145deg, #5686ff, #2c5bd8);
+      box-shadow: 0 7px 15px rgba(53, 105, 232, .2);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -.8px;
+    }
+    .brand-title { gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 700; }
+    .brand-title .slash { color: #c1c9d6; font-weight: 400; }
+    .brand-title .subtitle { color: var(--muted); font-weight: 500; }
+    .top-actions { gap: 12px; }
+    .icon-button, .admin-button {
+      height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fff;
+      color: #526079;
+    }
+    .icon-button { width: 42px; display: grid; place-items: center; position: relative; }
+    .notification-dot {
+      position: absolute;
+      width: 7px; height: 7px;
+      right: 9px; top: 8px;
+      border: 1px solid #fff;
+      border-radius: 50%;
+      background: #ed6a65;
+    }
+    .admin-wrap { position: relative; }
+    .admin-button { gap: 9px; padding: 0 11px; color: var(--ink); font-size: 13px; font-weight: 650; }
+    .avatar {
+      width: 26px; height: 26px; display: grid; place-items: center;
+      border-radius: 8px; background: #eaf0ff; color: var(--blue); font-size: 11px; font-weight: 800;
+    }
+    .admin-menu {
+      position: absolute; z-index: 5; top: calc(100% + 8px); right: 0;
+      min-width: 150px; padding: 6px; border: 1px solid var(--line);
+      border-radius: 12px; background: #fff; box-shadow: var(--shadow);
+    }
+    .admin-menu[hidden] { display: none; }
+    .admin-menu button {
+      width: 100%; padding: 9px; border: 0; border-radius: 8px;
+      background: transparent; color: var(--ink); text-align: left; font-size: 13px;
+    }
+    .admin-menu button:hover { background: #f4f6fb; }
+
+    .app-shell { display: flex; min-height: calc(100vh - 76px); }
+    .sidebar {
+      width: 238px; flex: 0 0 238px; display: flex; flex-direction: column;
+      padding: 27px 15px 19px; background: #fff; border-right: 1px solid var(--line);
+    }
+    .nav-label {
+      padding: 0 12px 12px; color: #a0a9b8;
+      font-size: 10px; font-weight: 750; letter-spacing: 1.15px; text-transform: uppercase;
+    }
+    .nav-list { display: grid; gap: 5px; }
+    .nav-link {
+      min-height: 43px; display: flex; align-items: center; gap: 12px;
+      padding: 0 12px; border-radius: 10px; color: #69758b;
+      text-decoration: none; font-size: 13px; font-weight: 560; transition: .18s ease;
+    }
+    .nav-link:hover { background: #f7f8fc; color: var(--ink); }
+    .nav-link.active { background: #edf2ff; color: var(--blue); font-weight: 700; }
+    .nav-icon { width: 18px; height: 18px; display: grid; place-items: center; flex: 0 0 18px; }
+    .nav-icon svg { width: 18px; height: 18px; }
+    .sidebar-bottom { margin-top: auto; }
+    .online-card {
+      margin: 20px 2px 12px; padding: 13px 12px;
+      border: 1px solid var(--line); border-radius: 12px; background: #fbfcfe;
+    }
+    .online-line { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+    .online-dot { width: 8px; height: 8px; border-radius: 50%; background: #20b47c; box-shadow: 0 0 0 3px #e4f7ef; }
+    .clock { margin: 8px 0 0 16px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .logout {
+      width: 100%; min-height: 40px; display: flex; align-items: center; gap: 10px;
+      padding: 0 12px; border: 0; border-radius: 9px; background: transparent;
+      color: #78849a; text-align: left; font-size: 12px;
+    }
+    .logout:hover { background: #fff0ef; color: #c64a44; }
+
+    main { min-width: 0; flex: 1; padding: 28px 30px 32px; }
+    .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 23px; }
+    h1 { margin: 0; font-size: 23px; letter-spacing: -.55px; }
+    .page-heading p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+    .date-chip {
+      display: flex; align-items: center; gap: 8px; padding: 9px 11px;
+      border: 1px solid var(--line); border-radius: 10px; background: #fff;
+      color: #69758b; font-size: 11px; white-space: nowrap;
+    }
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+    .camera-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .panel, .history-panel { border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: var(--shadow); }
+    .camera-card { min-width: 0; overflow: hidden; }
+    .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 16px 13px; }
+    .card-heading h2, .summary-panel h2, .history-heading h2 { margin: 0; font-size: 14px; font-weight: 750; }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px;
+      border-radius: 20px; background: #fff0ef; color: #d35c55; font-size: 10px; font-weight: 750;
+    }
+    .live-badge::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+    .camera-scene {
+      position: relative; height: 197px; margin: 0 12px; overflow: hidden;
+      border-radius: 10px; background: #bac6ce;
+    }
+    .camera-scene svg { width: 100%; height: 100%; display: block; }
+    .scene-label {
+      position: absolute; left: 10px; top: 10px; padding: 5px 8px;
+      border: 1px solid rgba(255,255,255,.25); border-radius: 6px;
+      background: rgba(15, 25, 39, .55); color: #fff; font-size: 9px; letter-spacing: .2px;
+    }
+    .scene-time {
+      position: absolute; right: 10px; top: 10px; padding: 5px 7px;
+      border-radius: 6px; background: rgba(15, 25, 39, .55); color: #fff;
+      font-size: 9px; font-variant-numeric: tabular-nums;
+    }
+    .plate-badge {
+      display: flex; align-items: center; gap: 8px; margin: 12px 12px 0; padding: 9px 10px;
+      border: 1px solid #d5efe4; border-radius: 9px; background: var(--green-soft);
+      color: #187b5a; font-size: 11px; font-weight: 700;
+    }
+    .plate-mark { width: 17px; height: 17px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: #cceede; font-size: 11px; }
+    .camera-actions { display: flex; gap: 8px; padding: 12px; }
+    .button {
+      min-height: 35px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 0 11px; border: 1px solid var(--line); border-radius: 8px;
+      background: #fff; color: #58657c; font-size: 10px; font-weight: 700; white-space: nowrap;
+      transition: background .16s ease, transform .16s ease;
+    }
+    .button:hover { background: #f7f9fd; }
+    .button:active { transform: translateY(1px); }
+    .button.primary { border-color: var(--blue); background: var(--blue); color: #fff; }
+    .button.primary:hover { background: var(--blue-dark); }
+    .button.green { border-color: #15966a; background: #15966a; color: #fff; }
+    .button.green:hover { background: #0e7e58; }
+    .button svg { width: 14px; height: 14px; }
+    .exit-card .camera-actions { padding-top: 12px; }
+    .exit-card .camera-actions .button { width: 100%; }
+    .summary-panel { padding: 17px; }
+    .summary-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 15px; }
+    .summary-icon { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 8px; background: #edf2ff; color: var(--blue); }
+    .summary-icon svg { width: 16px; height: 16px; }
+    .metric-card { padding: 13px 0; border-top: 1px solid var(--line); }
+    .metric-label { color: var(--muted); font-size: 11px; }
+    .metric-main { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 7px; }
+    .metric-value { font-size: 25px; font-weight: 770; letter-spacing: -.7px; font-variant-numeric: tabular-nums; }
+    .metric-change { color: var(--green); font-size: 10px; font-weight: 700; }
+    .metric-change.neutral { color: #8d98aa; }
+    .capacity-value { color: var(--blue); font-size: 20px; }
+    .progress-track { height: 7px; margin-top: 11px; overflow: hidden; border-radius: 8px; background: #edf0f6; }
+    .progress-fill { width: 60%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4f80ff, #3569e8); transition: width .3s ease; }
+    .capacity-caption { display: flex; justify-content: space-between; margin-top: 7px; color: #99a2b1; font-size: 9px; }
+
+    .history-panel { margin-top: 19px; overflow: hidden; }
+    .history-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 17px 18px; border-bottom: 1px solid var(--line); }
+    .history-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+    .filters { display: flex; align-items: center; gap: 8px; }
+    .search-wrap { position: relative; }
+    .search-wrap svg { position: absolute; left: 10px; top: 50%; width: 14px; height: 14px; color: #9aa4b4; transform: translateY(-50%); pointer-events: none; }
+    .filter-input {
+      height: 35px; width: 195px; padding: 0 10px 0 31px;
+      border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 10px;
+    }
+    .filter-input::placeholder { color: #a2abba; }
+    input[type="date"].filter-input { width: 145px; padding-left: 9px; color: #737f93; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+    thead { background: #fafbfd; }
+    th { padding: 11px 14px; color: #8994a6; font-size: 9px; font-weight: 750; letter-spacing: .35px; text-transform: uppercase; }
+    td { padding: 12px 14px; border-top: 1px solid #f0f2f6; color: #57647a; font-size: 10px; }
+    tbody tr:hover { background: #fbfcff; }
+    td:first-child { color: #9aa4b4; }
+    .plate-number { color: #24334e; font-weight: 750; }
+    .status { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 20px; font-size: 9px; font-weight: 750; }
+    .status::before { width: 5px; height: 5px; border-radius: 50%; background: currentColor; content: ""; }
+    .status.done { background: var(--green-soft); color: var(--green); }
+    .status.current { background: var(--amber-soft); color: var(--amber); }
+    .row-action { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: #7d899d; }
+    .row-action:hover { color: var(--blue); border-color: #ccd8fb; }
+    .row-action svg { width: 14px; height: 14px; }
+    .empty-state { display: none; padding: 27px; color: var(--muted); text-align: center; font-size: 12px; }
+    .history-footer { display: flex; justify-content: space-between; gap: 10px; padding: 12px 17px; border-top: 1px solid var(--line); color: #97a1b1; font-size: 10px; }
+    .toast {
+      position: fixed; z-index: 10; right: 22px; bottom: 22px; max-width: min(380px, calc(100vw - 32px));
+      padding: 12px 15px; border: 1px solid #d7e9e1; border-radius: 11px;
+      background: #fff; box-shadow: 0 12px 35px rgba(26, 43, 74, .16); color: #24694f;
+      font-size: 12px; font-weight: 650; opacity: 0; transform: translateY(10px); pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .toast.error { border-color: #f0d7d4; color: #b44942; }
+
+    @media (max-width: 1180px) {
+      .dashboard-grid { grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; }
+      main { padding-right: 20px; padding-left: 20px; }
+      .sidebar { width: 215px; flex-basis: 215px; }
+      .camera-actions { flex-wrap: wrap; }
+      .camera-actions .button { flex: 1; }
+    }
+    @media (max-width: 960px) {
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .summary-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 15px; }
+      .summary-title { grid-column: 1 / -1; margin-bottom: 8px; }
+      .metric-card { border-top: 1px solid var(--line); }
+    }
+    @media (max-width: 700px) {
+      .topbar { height: 66px; padding: 0 15px; }
+      .brand-area { gap: 10px; }
+      .brand-mark { width: 38px; height: 38px; }
+      .brand-title { gap: 5px; font-size: 12px; }
+      .brand-title .subtitle { display: none; }
+      .brand-title .slash { display: none; }
+      .admin-button { padding: 0 7px; }
+      .admin-button .admin-name { display: none; }
+      .app-shell { min-height: calc(100vh - 66px); }
+      .sidebar { width: 66px; flex-basis: 66px; padding: 18px 8px 12px; }
+      .nav-label, .nav-link span:not(.nav-icon), .online-card, .logout span { display: none; }
+      .nav-list { gap: 7px; }
+      .nav-link { justify-content: center; padding: 0; }
+      .sidebar-bottom { display: grid; gap: 8px; }
+      .logout { justify-content: center; padding: 0; }
+      main { padding: 20px 14px 26px; }
+      .page-heading { margin-bottom: 17px; }
+      h1 { font-size: 20px; }
+      .page-heading p { max-width: 250px; line-height: 1.5; }
+      .date-chip { padding: 8px; font-size: 0; }
+      .date-chip svg { flex: 0 0 auto; }
+      .camera-grid { grid-template-columns: 1fr; gap: 13px; }
+      .camera-scene { height: clamp(165px, 42vw, 235px); }
+      .summary-panel { padding: 14px; }
+      .history-heading { align-items: flex-start; flex-direction: column; padding: 15px; }
+      .filters { width: 100%; }
+      .search-wrap { flex: 1; min-width: 0; }
+      .filter-input { width: 100%; }
+      input[type="date"].filter-input { width: 138px; }
+      th, td { padding-right: 11px; padding-left: 11px; }
+    }
+    @media (max-width: 430px) {
+      .top-actions { gap: 7px; }
+      .camera-actions { gap: 6px; }
+      .camera-actions .button { min-width: calc(50% - 4px); padding: 0 7px; font-size: 9px; }
+      .camera-actions .button:first-child:nth-last-child(3) { min-width: 100%; }
+      .summary-panel { grid-template-columns: 1fr; }
+      .summary-title { grid-column: auto; }
+      .metric-card { padding: 10px 0; }
+      .history-footer { font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-area">
+      <div class="brand-mark" aria-label="Genio">G</div>
+      <div class="brand-title">
+        <span>P Monitoring</span><span class="slash">/</span><span class="subtitle">Gestion du Parking</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-button" id="notifications-button" type="button" aria-label="Notifications" title="Notifications">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path>
+        </svg><span class="notification-dot"></span>
+      </button>
+      <div class="admin-wrap">
+        <button class="admin-button" id="admin-button" type="button" aria-expanded="false" aria-controls="admin-menu">
+          <span class="avatar">A</span><span class="admin-name">Admin</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></svg>
+        </button>
+        <div class="admin-menu" id="admin-menu" hidden>
+          <button type="button" data-toast="Profil administrateur">Mon profil</button>
+          <button type="button" data-toast="Les paramètres sont accessibles dans le menu latéral">Paramètres</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navigation principale">
+      <div class="nav-label">Menu principal</div>
+      <nav class="nav-list">
+        <a class="nav-link" href="#dashboard" aria-label="Tableau de bord">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="5" rx="1.5"></rect><rect x="13" y="10" width="8" height="11" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect></svg></span><span>Tableau de bord</span>
+        </a>
+        <a class="nav-link" href="#cameras" aria-label="Caméras">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 8h4l2-3h6l2 3h4v11H3z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></span><span>Caméras</span>
+        </a>
+        <a class="nav-link" href="#historique" aria-label="Historique">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path><path d="M3 4v4h4"></path></svg></span><span>Historique</span>
+        </a>
+        <a class="nav-link active" href="#pointages" aria-current="page" aria-label="Pointages">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10a2 2 0 0 1 2 2v15H5V5a2 2 0 0 1 2-2Z"></path><path d="M9 8h6M9 12h6M9 16h3"></path><path d="m15 16 1.2 1.2L19 14"></path></svg></span><span>Pointages</span>
+        </a>
+        <a class="nav-link" href="#rapports" aria-label="Rapports">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 20V4M4 20h17"></path><path d="m7 15 4-4 3 2 6-7"></path><path d="M16 6h4v4"></path></svg></span><span>Rapports</span>
+        </a>
+        <a class="nav-link" href="#parametres" aria-label="Paramètres">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="m19.4 15 .1.1 1.1.9-1.1 1.9-1.4-.5a8 8 0 0 1-1.5.9l-.2 1.5h-2.2l-.3-1.5a8 8 0 0 1-1.5-.9l-1.4.5-1.1-1.9 1.1-.9a7 7 0 0 1 0-1.8l-1.1-.9 1.1-1.9 1.4.5a8 8 0 0 1 1.5-.9l.3-1.5h2.2l.2 1.5a8 8 0 0 1 1.5.9l1.4-.5 1.1 1.9-1.1.9a7 7 0 0 1-.1 1.7Z" transform="translate(-1 -1)"></path></svg></span><span>Paramètres</span>
+        </a>
+        <a class="nav-link" href="#a-propos" aria-label="À propos">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg></span><span>À propos</span>
+        </a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="online-card">
+          <div class="online-line"><span class="online-dot"></span><span>En ligne</span></div>
+          <div class="clock" id="current-clock" aria-live="off">--/--/---- · --:--:--</div>
+        </div>
+        <button class="logout" id="logout-button" type="button" aria-label="Se déconnecter">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5"></path><path d="M15 12H3"></path><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"></path></svg><span>Se déconnecter</span>
+        </button>
+      </div>
+    </aside>
+
+    <main id="dashboard">
+      <div class="page-heading">
+        <div>
+          <h1>Suivi des pointages</h1>
+          <p>Surveillez les entrées, les sorties et l’occupation de votre parking.</p>
+        </div>
+        <div class="date-chip" aria-label="Date actuelle">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg>
+          <span id="today-label">Aujourd’hui</span>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="camera-grid" id="cameras" aria-label="Flux des caméras">
+          <article class="panel camera-card">
+            <div class="card-heading"><h2>Caméra Entrée</h2><span class="live-badge">En direct</span></div>
+            <div class="camera-scene">
+              <svg viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Vue d'une voiture à l'entrée du parking">
+                <defs>
+                  <linearGradient id="entry-sky" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#b9c9cb"/><stop offset="1" stop-color="#e4dfd1"/></linearGradient>
+                  <linearGradient id="entry-road" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#777e7e"/><stop offset="1" stop-color="#3d4549"/></linearGradient>
+                  <linearGradient id="entry-car" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#e8ece8"/><stop offset="1" stop-color="#a8b1b1"/></linearGradient>
+                </defs>
+                <rect width="640" height="300" fill="url(#entry-sky)"/>
+                <rect x="0" y="95" width="640" height="45" fill="#7e8a84"/>
+                <rect x="0" y="83" width="640" height="12" fill="#69736e"/>
+                <path d="M0 139h640v161H0z" fill="url(#entry-road)"/>
+                <path d="M45 138h72v162H45zM532 138h48v162h-48z" fill="#bec3b8"/>
+                <path d="M117 139 248 300H176L82 139M494 139 397 300h59l77-161" fill="#959c94" opacity=".8"/>
+                <path d="M294 144h10v49h-10zm0 73h10v44h-10z" fill="#e1d9a7" opacity=".8"/>
+                <rect x="0" y="129" width="174" height="7" fill="#d4d7cc"/>
+                <rect x="434" y="129" width="206" height="7" fill="#d4d7cc"/>
+                <g transform="translate(207 125)">
+                  <ellipse cx="113" cy="118" rx="137" ry="17" fill="#20282b" opacity=".34"/>
+                  <path d="M17 70 48 32q10-13 30-13h81q21 0 34 16l25 35 20 9q13 6 13 21v19H0V91q0-15 17-21Z" fill="url(#entry-car)" stroke="#6b7475" stroke-width="3"/>
+                  <path d="m60 36-26 35h83V25H78q-11 0-18 11Zm68-11v46h81l-23-32q-8-12-24-14Z" fill="#526973" stroke="#697678" stroke-width="2"/>
+                  <path d="M122 24v49" stroke="#879291" stroke-width="3"/>
+                  <path d="M8 80h20v7H8zm194 0h19v7h-19z" fill="#f3edc6"/>
+                  <rect x="85" y="91" width="72" height="22" rx="3" fill="#f8f8f1" stroke="#697174"/>
+                  <text x="121" y="106" text-anchor="middle" fill="#263544" font-size="12" font-family="Arial" font-weight="700">123 تونس 4567</text>
+                  <circle cx="47" cy="108" r="18" fill="#252c30"/><circle cx="47" cy="108" r="8" fill="#c1c9c7"/>
+                  <circle cx="191" cy="108" r="18" fill="#252c30"/><circle cx="191" cy="108" r="8" fill="#c1c9c7"/>
+                </g>
+                <rect x="15" y="18" width="5" height="5" fill="#fff" opacity=".15"/><rect x="39" y="22" width="4" height="4" fill="#fff" opacity=".12"/>
+              </svg>
+              <span class="scene-label">CAM-01 · ENTRÉE</span><span class="scene-time camera-time">--:--:--</span>
+            </div>
+            <div class="plate-badge" id="detected-plate"><span class="plate-mark">✓</span><span>Plaque détectée : <bdi>123 تونس 4567</bdi></span></div>
+            <div class="camera-actions">
+              <button class="button" id="camera-toggle" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 12 7-12 7z"></path></svg><span>Démarrer Caméra</span>
+              </button>
+              <button class="button" id="capture-button" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Capturer
+              </button>
+              <button class="button primary" id="entry-button" type="button">Pointer Entrée</button>
+            </div>
+          </article>
+
+          <article class="panel camera-card exit-card">
+            <div class="card-heading"><h2>Caméra Sortie</h2><span class="live-badge">En direct</span></div>
+            <div class="camera-scene">
+              <svg viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Vue de la voie de sortie du parking">
+                <defs>
+                  <linearGradient id="exit-sky" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#c5d2d3"/><stop offset="1" stop-color="#e7e5d9"/></linearGradient>
+                  <linearGradient id="exit-road" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#777d7b"/><stop offset="1" stop-color="#41494b"/></linearGradient>
+                  <linearGradient id="exit-car" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#536e82"/><stop offset="1" stop-color="#2e455a"/></linearGradient>
+                </defs>
+                <rect width="640" height="300" fill="url(#exit-sky)"/>
+                <rect x="0" y="91" width="640" height="51" fill="#89928a"/>
+                <path d="M0 142h640v158H0z" fill="url(#exit-road)"/>
+                <path d="M0 129h640v11H0z" fill="#d8d8ca"/>
+                <path d="M40 143h69v157H40zm486 0h50v157h-50z" fill="#c1c5b8"/>
+                <path d="M93 143h8v157h-8zm421 0h8v157h-8z" fill="#e1d9ae"/>
+                <path d="M307 149h9v35h-9zm0 59h9v31h-9zm0 54h9v21h-9z" fill="#e6d9a0"/>
+                <path d="M15 115h127v6H15zm470 0h139v6H485z" fill="#525f5c"/>
+                <g transform="translate(214 119)">
+                  <ellipse cx="111" cy="125" rx="133" ry="16" fill="#22292b" opacity=".35"/>
+                  <path d="M14 69 44 31q10-14 30-14h76q22 0 37 17l24 35 18 7q14 6 14 22v20H0V91q0-15 14-22Z" fill="url(#exit-car)" stroke="#304254" stroke-width="3"/>
+                  <path d="m55 36-25 34h80V24H74q-11 0-19 12Zm67-12v46h78l-22-31q-9-13-24-15Z" fill="#b9d1d6" stroke="#526778" stroke-width="2"/>
+                  <path d="M117 24v48" stroke="#788c97" stroke-width="3"/>
+                  <rect x="84" y="90" width="69" height="21" rx="3" fill="#f8f8f2" stroke="#727879"/>
+                  <text x="118" y="105" text-anchor="middle" fill="#263544" font-size="11" font-family="Arial" font-weight="700">456 تونس 7890</text>
+                  <rect x="7" y="78" width="20" height="7" rx="3" fill="#fae8a8"/><rect x="197" y="78" width="20" height="7" rx="3" fill="#fae8a8"/>
+                  <circle cx="45" cy="108" r="18" fill="#252c30"/><circle cx="45" cy="108" r="8" fill="#c1c9c7"/>
+                  <circle cx="191" cy="108" r="18" fill="#252c30"/><circle cx="191" cy="108" r="8" fill="#c1c9c7"/>
+                </g>
+              </svg>
+              <span class="scene-label">CAM-02 · SORTIE</span><span class="scene-time camera-time">--:--:--</span>
+            </div>
+            <div class="camera-actions"><button class="button green" id="exit-button" type="button">Pointer Sortie</button></div>
+          </article>
+        </section>
+
+        <aside class="panel summary-panel" aria-label="Résumé du parking">
+          <div class="summary-title">
+            <h2>Résumé du Parking</h2>
+            <span class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V5l9-3 9 3v16"></path><path d="M8 21v-5h8v5M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01"></path></svg></span>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Véhicules en Entrée</div>
+            <div class="metric-main"><span class="metric-value" id="entry-count">12</span><span class="metric-change" id="entry-change">↑ +1 aujourd’hui</span></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Véhicules en Sortie</div>
+            <div class="metric-main"><span class="metric-value" id="exit-count">10</span><span class="metric-change neutral" id="exit-change">+0 aujourd’hui</span></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Places Disponibles</div>
+            <div class="metric-main"><span class="metric-value capacity-value"><span id="available-count">18</span> <span style="color:#9aa4b4;font-size:13px;font-weight:600">/ 30</span></span></div>
+            <div class="progress-track" role="progressbar" aria-label="Places occupées" aria-valuemin="0" aria-valuemax="30" aria-valuenow="12"><div class="progress-fill" id="capacity-progress"></div></div>
+            <div class="capacity-caption"><span id="occupied-label">12 occupées</span><span>Capacité totale : 30</span></div>
+          </div>
+        </aside>
+      </div>
+
+      <section class="history-panel" id="pointages" aria-labelledby="history-title">
+        <div class="history-heading">
+          <div><h2 id="history-title">Historique des Pointages</h2><p>Consultez les mouvements récents du parking.</p></div>
+          <div class="filters">
+            <label class="search-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+              <input class="filter-input" id="plate-search" type="search" placeholder="Rechercher une plaque..." aria-label="Rechercher une plaque">
+            </label>
+            <input class="filter-input" id="date-filter" type="date" aria-label="Filtrer par date" title="Filtrer par date">
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>#</th><th>Date</th><th>Immatriculations</th><th>Entrée</th><th>Sortie</th><th>Durée</th><th>Statut</th><th>Actions</th></tr></thead>
+            <tbody id="history-body">
+              <tr data-date="2026-11-26">
+                <td>01</td><td>26/11/2026</td><td class="plate-number"><bdi>123 تونس 4567</bdi></td><td>08:42</td><td>10:16</td><td>1h 34min</td><td><span class="status done">Terminé</span></td><td><button class="row-action details-button" type="button" aria-label="Détails du pointage 123 تونس 4567" data-plate="123 تونس 4567"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></button></td>
+              </tr>
+              <tr data-date="2026-11-26">
+                <td>02</td><td>26/11/2026</td><td class="plate-number"><bdi>456 تونس 7890</bdi></td><td>09:05</td><td>—</td><td>En cours</td><td><span class="status current">En cours</span></td><td><button class="row-action details-button" type="button" aria-label="Détails du pointage 456 تونس 7890" data-plate="456 تونس 7890"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></button></td>
+              </tr>
+              <tr data-date="2026-11-25">
+                <td>03</td><td>25/11/2026</td><td class="plate-number"><bdi>278 تونس 3412</bdi></td><td>07:51</td><td>09:20</td><td>1h 29min</td><td><span class="status done">Terminé</span></td><td><button class="row-action details-button" type="button" aria-label="Détails du pointage 278 تونس 3412" data-plate="278 تونس 3412"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></button></td>
+              </tr>
+              <tr data-date="2026-11-25">
+                <td>04</td><td>25/11/2026</td><td class="plate-number"><bdi>902 تونس 1185</bdi></td><td>10:32</td><td>—</td><td>En cours</td><td><span class="status current">En cours</span></td><td><button class="row-action details-button" type="button" aria-label="Détails du pointage 902 تونس 1185" data-plate="902 تونس 1185"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></button></td>
+              </tr>
+              <tr data-date="2026-11-24">
+                <td>05</td><td>24/11/2026</td><td class="plate-number"><bdi>615 تونس 2309</bdi></td><td>08:17</td><td>11:45</td><td>3h 28min</td><td><span class="status done">Terminé</span></td><td><button class="row-action details-button" type="button" aria-label="Détails du pointage 615 تونس 2309" data-plate="615 تونس 2309"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></button></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="empty-state" id="empty-state">Aucun pointage ne correspond à votre recherche.</div>
+        </div>
+        <div class="history-footer"><span id="results-label">5 pointages affichés</span><span>Données actualisées en temps réel</span></div>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const historyBody = document.getElementById("history-body");
+      const searchInput = document.getElementById("plate-search");
+      const dateInput = document.getElementById("date-filter");
+      const toast = document.getElementById("toast");
+      let toastTimer;
+      let entryCount = 12;
+      let exitCount = 10;
+      let availableCount = 18;
+
+      const now = () => new Date();
+      const timeText = (date) => new Intl.DateTimeFormat("fr-FR", {
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      }).format(date);
+      const dateText = (date) => new Intl.DateTimeFormat("fr-FR", {
+        day: "2-digit", month: "2-digit", year: "numeric"
+      }).format(date);
+      const dateKey = (date) => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      };
+      const clock = document.getElementById("current-clock");
+      const updateClock = () => {
+        const current = now();
+        clock.textContent = `${dateText(current)} · ${timeText(current)}`;
+        document.querySelectorAll(".camera-time").forEach((el) => { el.textContent = timeText(current); });
+        document.getElementById("today-label").textContent = new Intl.DateTimeFormat("fr-FR", {
+          weekday: "short", day: "numeric", month: "short", year: "numeric"
+        }).format(current);
+      };
+      updateClock();
+      window.setInterval(updateClock, 1000);
+
+      function showToast(message, isError) {
+        toast.textContent = message;
+        toast.classList.toggle("error", Boolean(isError));
+        toast.classList.add("visible");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 3000);
+      }
+
+      function filterRows() {
+        const query = searchInput.value.trim().toLocaleLowerCase("fr");
+        const selectedDate = dateInput.value;
+        let visibleCount = 0;
+        historyBody.querySelectorAll("tr").forEach((row) => {
+          const plate = row.querySelector(".plate-number").textContent.toLocaleLowerCase("fr");
+          const matches = plate.includes(query) && (!selectedDate || row.dataset.date === selectedDate);
+          row.hidden = !matches;
+          if (matches) visibleCount += 1;
+        });
+        document.getElementById("empty-state").style.display = visibleCount ? "none" : "block";
+        document.getElementById("results-label").textContent = `${visibleCount} pointage${visibleCount === 1 ? "" : "s"} affiché${visibleCount === 1 ? "" : "s"}`;
+      }
+      searchInput.addEventListener("input", filterRows);
+      dateInput.addEventListener("input", filterRows);
+      dateInput.addEventListener("change", filterRows);
+
+      function formatPlate(rawPlate) {
+        return rawPlate.trim().replace(/\s+/g, " ");
+      }
+
+      function addHistoryRow(plate, direction) {
+        const current = now();
+        const time = timeText(current).slice(0, 5);
+        const row = document.createElement("tr");
+        row.dataset.date = dateKey(current);
+        const values = [
+          String(historyBody.querySelectorAll("tr").length + 1).padStart(2, "0"),
+          dateText(current),
+          plate,
+          direction === "entry" ? time : "—",
+          direction === "exit" ? time : "—",
+          direction === "exit" ? "—" : "En cours"
+        ];
+        values.forEach((value, index) => {
+          const cell = document.createElement("td");
+          if (index === 2) {
+            cell.className = "plate-number";
+            const bidi = document.createElement("bdi");
+            bidi.textContent = value;
+            cell.appendChild(bidi);
+          } else {
+            cell.textContent = value;
+          }
+          row.appendChild(cell);
+        });
+        const statusCell = document.createElement("td");
+        const status = document.createElement("span");
+        status.className = `status ${direction === "exit" ? "done" : "current"}`;
+        status.textContent = direction === "exit" ? "Terminé" : "En cours";
+        statusCell.appendChild(status);
+        row.appendChild(statusCell);
+        const actionCell = document.createElement("td");
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "row-action details-button";
+        action.setAttribute("aria-label", `Détails du pointage ${plate}`);
+        action.dataset.plate = plate;
+        action.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>';
+        actionCell.appendChild(action);
+        row.appendChild(actionCell);
+        historyBody.prepend(row);
+        filterRows();
+      }
+
+      document.getElementById("entry-button").addEventListener("click", () => {
+        const answer = window.prompt("Saisissez la plaque détectée :", "123 تونس 4567");
+        if (answer === null) return;
+        const plate = formatPlate(answer);
+        if (!plate) {
+          showToast("Veuillez saisir un numéro d’immatriculation.", true);
+          return;
+        }
+        entryCount += 1;
+        availableCount = Math.max(0, availableCount - 1);
+        document.getElementById("entry-count").textContent = entryCount;
+        document.getElementById("entry-change").textContent = `↑ +${entryCount - 11} aujourd’hui`;
+        document.getElementById("available-count").textContent = availableCount;
+        document.getElementById("occupied-label").textContent = `${30 - availableCount} occupées`;
+        document.getElementById("capacity-progress").style.width = `${((30 - availableCount) / 30) * 100}%`;
+        document.querySelector('[role="progressbar"]').setAttribute("aria-valuenow", String(30 - availableCount));
+        document.getElementById("detected-plate").innerHTML = `<span class="plate-mark">✓</span><span>Plaque détectée : <bdi></bdi></span>`;
+        document.querySelector("#detected-plate bdi").textContent = plate;
+        addHistoryRow(plate, "entry");
+        showToast(`Entrée enregistrée pour ${plate}.`);
+      });
+
+      document.getElementById("exit-button").addEventListener("click", () => {
+        const answer = window.prompt("Saisissez la plaque du véhicule en sortie :", "456 تونس 7890");
+        if (answer === null) return;
+        const plate = formatPlate(answer);
+        if (!plate) {
+          showToast("Veuillez saisir un numéro d’immatriculation.", true);
+          return;
+        }
+        exitCount += 1;
+        availableCount = Math.min(30, availableCount + 1);
+        document.getElementById("exit-count").textContent = exitCount;
+        document.getElementById("exit-change").textContent = `+${exitCount - 10} aujourd’hui`;
+        document.getElementById("available-count").textContent = availableCount;
+        document.getElementById("occupied-label").textContent = `${30 - availableCount} occupées`;
+        document.getElementById("capacity-progress").style.width = `${((30 - availableCount) / 30) * 100}%`;
+        document.querySelector('[role="progressbar"]').setAttribute("aria-valuenow", String(30 - availableCount));
+        addHistoryRow(plate, "exit");
+        showToast(`Sortie enregistrée pour ${plate}.`);
+      });
+
+      document.getElementById("camera-toggle").addEventListener("click", (event) => {
+        const button = event.currentTarget;
+        const isRunning = button.dataset.running === "true";
+        button.dataset.running = String(!isRunning);
+        button.querySelector("span").textContent = isRunning ? "Démarrer Caméra" : "Arrêter Caméra";
+        showToast(isRunning ? "Caméra d’entrée arrêtée." : "Caméra d’entrée démarrée.");
+      });
+      document.getElementById("capture-button").addEventListener("click", () => showToast("Capture enregistrée avec succès."));
+
+      historyBody.addEventListener("click", (event) => {
+        const button = event.target.closest(".details-button");
+        if (button) showToast(`Pointage de ${button.dataset.plate} sélectionné.`);
+      });
+      document.getElementById("notifications-button").addEventListener("click", () => showToast("Aucune nouvelle notification."));
+      document.getElementById("logout-button").addEventListener("click", () => showToast("Vous êtes toujours connecté à la démonstration."));
+
+      const adminButton = document.getElementById("admin-button");
+      const adminMenu = document.getElementById("admin-menu");
+      adminButton.addEventListener("click", () => {
+        const willOpen = adminMenu.hidden;
+        adminMenu.hidden = !willOpen;
+        adminButton.setAttribute("aria-expanded", String(willOpen));
+      });
+      adminMenu.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-toast]");
+        if (button) {
+          showToast(button.dataset.toast);
+          adminMenu.hidden = true;
+          adminButton.setAttribute("aria-expanded", "false");
+        }
+      });
+      document.addEventListener("click", (event) => {
+        if (!event.target.closest(".admin-wrap")) {
+          adminMenu.hidden = true;
+          adminButton.setAttribute("aria-expanded", "false");
+        }
+      });
+      document.querySelectorAll(".nav-link").forEach((link) => {
+        link.addEventListener("click", () => {
+          document.querySelector(".nav-link.active")?.classList.remove("active");
+          link.classList.add("active");
+          document.querySelector(".nav-link.active")?.removeAttribute("aria-current");
+          link.setAttribute("aria-current", "page");
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,414 @@
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog
+import cv2
+import easyocr
+import numpy as np
+from PIL import Image, ImageTk
+from datetime import datetime
+import database as db
+
+TOTAL_PLACES = 30
+
+
+class SmartParkingApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("Parking Intelligent - Reconnaissance de Plaques Tunisiennes")
+        self.root.geometry("1220x760")
+        self.root.configure(bg="#f1f5f9")
+
+        db.init_db()
+
+        # Initialisation OCR (français + anglais pour chiffres et caractères)
+        self.reader = easyocr.Reader(["fr", "en"], gpu=False)
+
+        # Détecteur voiture (Haar Cascade OpenCV si disponible)
+        cascade_path = cv2.data.haarcascades + "haarcascade_car.xml"
+        self.car_cascade = cv2.CascadeClassifier(cascade_path)
+
+        self.cap = None
+        self.camera_running = False
+        self.current_frame = None
+        self.detected_plate = "123 تونس 4567"
+
+        self._build_ui()
+        self._refresh_dashboard()
+        self._update_clock()
+
+    def _build_ui(self):
+        # Barre supérieure
+        header = tk.Frame(self.root, bg="#0f172a", height=54)
+        header.pack(fill="x")
+
+        tk.Label(
+            header,
+            text="P  Monitoring / Gestion du Parking Intelligent",
+            bg="#0f172a",
+            fg="#ffffff",
+            font=("Segoe UI", 13, "bold"),
+            padx=16,
+            pady=12
+        ).pack(side="left")
+
+        self.clock_label = tk.Label(
+            header,
+            text="",
+            bg="#0f172a",
+            fg="#94a3b8",
+            font=("Segoe UI", 10),
+            padx=16
+        )
+        self.clock_label.pack(side="right")
+
+        main_container = tk.Frame(self.root, bg="#f1f5f9")
+        main_container.pack(fill="both", expand=True, padx=14, pady=12)
+
+        # Zone haute : Caméra + Détection + Résumé
+        top_frame = tk.Frame(main_container, bg="#f1f5f9")
+        top_frame.pack(fill="x", pady=(0, 12))
+
+        # Carte Caméra
+        cam_card = tk.LabelFrame(
+            top_frame,
+            text=" Caméra & Détection (Voiture + Plaque Tunisienne) ",
+            bg="#ffffff",
+            fg="#0f172a",
+            font=("Segoe UI", 10, "bold"),
+            padx=10,
+            pady=10
+        )
+        cam_card.pack(side="left", fill="both", expand=True, padx=(0, 10))
+
+        self.video_label = tk.Label(
+            cam_card,
+            text="Caméra arrêtée — Cliquez sur 'Démarrer Caméra' ou 'Charger Image'",
+            bg="#1e293b",
+            fg="#e2e8f0",
+            width=64,
+            height=15,
+            font=("Segoe UI", 10)
+        )
+        self.video_label.pack(fill="both", expand=True, pady=(0, 8))
+
+        # Barre de plaque détectée
+        plate_bar = tk.Frame(cam_card, bg="#f8fafc", pady=6, padx=8)
+        plate_bar.pack(fill="x", pady=(0, 8))
+
+        tk.Label(
+            plate_bar,
+            text="Plaque détectée :",
+            bg="#f8fafc",
+            fg="#475569",
+            font=("Segoe UI", 10, "bold")
+        ).pack(side="left")
+
+        self.plate_var = tk.StringVar(value=self.detected_plate)
+        self.plate_entry = tk.Entry(
+            plate_bar,
+            textvariable=self.plate_var,
+            font=("Segoe UI", 11, "bold"),
+            fg="#15803d",
+            bg="#dcfce7",
+            width=22
+        )
+        self.plate_entry.pack(side="left", padx=8)
+
+        # Boutons d'action
+        btn_bar = tk.Frame(cam_card, bg="#ffffff")
+        btn_bar.pack(fill="x")
+
+        tk.Button(
+            btn_bar,
+            text="Démarrer Caméra",
+            bg="#2563eb",
+            fg="#ffffff",
+            font=("Segoe UI", 9, "bold"),
+            relief="flat",
+            padx=10,
+            pady=6,
+            command=self.start_camera
+        ).pack(side="left", padx=(0, 6))
+
+        tk.Button(
+            btn_bar,
+            text="Arrêter Caméra",
+            bg="#64748b",
+            fg="#ffffff",
+            font=("Segoe UI", 9, "bold"),
+            relief="flat",
+            padx=10,
+            pady=6,
+            command=self.stop_camera
+        ).pack(side="left", padx=(0, 6))
+
+        tk.Button(
+            btn_bar,
+            text="Capturer & Lire Plaque",
+            bg="#0284c7",
+            fg="#ffffff",
+            font=("Segoe UI", 9, "bold"),
+            relief="flat",
+            padx=10,
+            pady=6,
+            command=self.capture_and_read_plate
+        ).pack(side="left", padx=(0, 6))
+
+        tk.Button(
+            btn_bar,
+            text="Charger Image",
+            bg="#475569",
+            fg="#ffffff",
+            font=("Segoe UI", 9, "bold"),
+            relief="flat",
+            padx=10,
+            pady=6,
+            command=self.load_image_file
+        ).pack(side="left", padx=(0, 6))
+
+        tk.Button(
+            btn_bar,
+            text="Pointer Entrée",
+            bg="#16a34a",
+            fg="#ffffff",
+            font=("Segoe UI", 9, "bold"),
+            relief="flat",
+            padx=12,
+            pady=6,
+            command=self.handle_entry
+        ).pack(side="right")
+
+        tk.Button(
+            btn_bar,
+            text="Pointer Sortie",
+            bg="#dc2626",
+            fg="#ffffff",
+            font=("Segoe UI", 9, "bold"),
+            relief="flat",
+            padx=12,
+            pady=6,
+            command=self.handle_exit
+        ).pack(side="right", padx=(0, 6))
+
+        # Carte Résumé du Parking
+        summary_card = tk.LabelFrame(
+            top_frame,
+            text=" Résumé du Parking ",
+            bg="#ffffff",
+            fg="#0f172a",
+            font=("Segoe UI", 10, "bold"),
+            width=260,
+            padx=12,
+            pady=12
+        )
+        summary_card.pack(side="right", fill="y")
+
+        self.places_label = tk.Label(
+            summary_card,
+            text=f"18 / {TOTAL_PLACES}",
+            bg="#eff6ff",
+            fg="#1d4ed8",
+            font=("Segoe UI", 22, "bold"),
+            pady=12
+        )
+        self.places_label.pack(fill="x", pady=(0, 10))
+
+        tk.Label(
+            summary_card,
+            text="Places Disponibles",
+            bg="#ffffff",
+            fg="#64748b",
+            font=("Segoe UI", 9)
+        ).pack()
+
+        self.active_label = tk.Label(
+            summary_card,
+            text="Véhicules stationnés : 0",
+            bg="#ffffff",
+            fg="#0f172a",
+            font=("Segoe UI", 10, "bold"),
+            pady=10
+        )
+        self.active_label.pack()
+
+        # Zone basse : Historique des Pointages
+        history_card = tk.LabelFrame(
+            main_container,
+            text=" Historique des Pointages ",
+            bg="#ffffff",
+            fg="#0f172a",
+            font=("Segoe UI", 10, "bold"),
+            padx=10,
+            pady=10
+        )
+        history_card.pack(fill="both", expand=True)
+
+        filter_bar = tk.Frame(history_card, bg="#ffffff")
+        filter_bar.pack(fill="x", pady=(0, 8))
+
+        tk.Label(filter_bar, text="Rechercher plaque :", bg="#ffffff", font=("Segoe UI", 9)).pack(side="left")
+        self.search_var = tk.StringVar()
+        self.search_var.trace_add("write", lambda *args: self._refresh_table())
+        tk.Entry(filter_bar, textvariable=self.search_var, width=22, font=("Segoe UI", 9)).pack(side="left", padx=(4, 12))
+
+        tk.Label(filter_bar, text="Date (AAAA-MM-JJ) :", bg="#ffffff", font=("Segoe UI", 9)).pack(side="left")
+        self.date_var = tk.StringVar()
+        self.date_var.trace_add("write", lambda *args: self._refresh_table())
+        tk.Entry(filter_bar, textvariable=self.date_var, width=14, font=("Segoe UI", 9)).pack(side="left", padx=4)
+
+        columns = ("id", "date", "plaque", "entree", "sortie", "duree", "statut")
+        self.tree = ttk.Treeview(history_card, columns=columns, show="headings", height=9)
+
+        headings = {
+            "id": "#",
+            "date": "Date",
+            "plaque": "Immatriculation",
+            "entree": "Entrée",
+            "sortie": "Sortie",
+            "duree": "Durée",
+            "statut": "Statut"
+        }
+        widths = {"id": 50, "date": 110, "plaque": 180, "entree": 100, "sortie": 100, "duree": 110, "statut": 110}
+
+        for col in columns:
+            self.tree.heading(col, text=headings[col])
+            self.tree.column(col, width=widths[col], anchor="center")
+
+        self.tree.pack(fill="both", expand=True)
+
+    # --- Fonctionnalité 1 : Détection de la voiture ---
+    def detect_car_and_draw(self, frame: np.ndarray) -> np.ndarray:
+        annotated = frame.copy()
+        gray = cv2.cvtColor(annotated, cv2.COLOR_BGR2GRAY)
+
+        cars = []
+        if not self.car_cascade.empty():
+            cars = self.car_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=3, minSize=(80, 80))
+
+        for (x, y, w, h) in cars:
+            cv2.rectangle(annotated, (x, y), (x + w, y + h), (0, 200, 0), 2)
+            cv2.putText(
+                annotated,
+                "Voiture detectee",
+                (x, max(20, y - 8)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.65,
+                (0, 200, 0),
+                2
+            )
+        return annotated
+
+    # --- Fonctionnalité 2 : Extraction, amélioration & OCR ---
+    def extract_and_read_plate(self, frame: np.ndarray) -> str:
+        h, w, _ = frame.shape
+        # Zone centrale/basse où se situe généralement la plaque
+        roi = frame[int(h * 0.45):int(h * 0.85), int(w * 0.20):int(w * 0.80)]
+        if roi.size == 0:
+            roi = frame
+
+        # Amélioration de la qualité de l'image
+        gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+        enhanced = cv2.equalizeHist(gray)
+        denoised = cv2.bilateralFilter(enhanced, 9, 75, 75)
+
+        results = self.reader.readtext(denoised)
+        texts = [res[1].strip() for res in results if len(res[1].strip()) >= 2]
+        if texts:
+            return " ".join(texts)
+        return self.plate_var.get().strip()
+
+    def start_camera(self):
+        if self.camera_running:
+            return
+        self.cap = cv2.VideoCapture(0)
+        if not self.cap.isOpened():
+            messagebox.showwarning("Caméra", "Impossible d'ouvrir la caméra. Vous pouvez utiliser 'Charger Image'.")
+            return
+        self.camera_running = True
+        self._stream_camera()
+
+    def stop_camera(self):
+        self.camera_running = False
+        if self.cap is not None:
+            self.cap.release()
+            self.cap = None
+
+    def _stream_camera(self):
+        if not self.camera_running or self.cap is None:
+            return
+        ret, frame = self.cap.read()
+        if ret:
+            self.current_frame = frame
+            display_frame = self.detect_car_and_draw(frame)
+            self._show_frame_in_label(display_frame)
+        self.root.after(30, self._stream_camera)
+
+    def load_image_file(self):
+        path = filedialog.askopenfilename(
+            filetypes=[("Images", "*.jpg *.jpeg *.png *.bmp")]
+        )
+        if not path:
+            return
+        img = cv2.imread(path)
+        if img is not None:
+            self.current_frame = img
+            display_frame = self.detect_car_and_draw(img)
+            self._show_frame_in_label(display_frame)
+            self.capture_and_read_plate()
+
+    def capture_and_read_plate(self):
+        if self.current_frame is None:
+            messagebox.showinfo("Capture", "Aucune image disponible. Démarrez la caméra ou chargez une image.")
+            return
+        plate_text = self.extract_and_read_plate(self.current_frame)
+        self.plate_var.set(plate_text)
+
+    def _show_frame_in_label(self, frame: np.ndarray):
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        pil_img = Image.fromarray(rgb).resize((620, 320))
+        imgtk = ImageTk.PhotoImage(image=pil_img)
+        self.video_label.imgtk = imgtk
+        self.video_label.configure(image=imgtk, text="")
+
+    # --- Fonctionnalité 3 : Pointage Entrée / Sortie ---
+    def handle_entry(self):
+        plaque = self.plate_var.get().strip()
+        ok, msg = db.enregistrer_entree(plaque)
+        if ok:
+            messagebox.showinfo("Pointage Entrée", msg)
+            self._refresh_dashboard()
+        else:
+            messagebox.showwarning("Pointage Entrée", msg)
+
+    def handle_exit(self):
+        plaque = self.plate_var.get().strip()
+        ok, msg = db.enregistrer_sortie(plaque)
+        if ok:
+            messagebox.showinfo("Pointage Sortie", msg)
+            self._refresh_dashboard()
+        else:
+            messagebox.showwarning("Pointage Sortie", msg)
+
+    def _refresh_table(self):
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+
+        rows = db.recuperer_pointages(self.search_var.get(), self.date_var.get())
+        for row in rows:
+            self.tree.insert("", "end", values=row)
+
+    def _refresh_dashboard(self):
+        actifs = db.compter_vehicules_actifs()
+        libres = max(0, TOTAL_PLACES - actifs)
+        self.places_label.configure(text=f"{libres} / {TOTAL_PLACES}")
+        self.active_label.configure(text=f"Véhicules stationnés : {actifs}")
+        self._refresh_table()
+
+    def _update_clock(self):
+        self.clock_label.configure(text=datetime.now().strftime("%d/%m/%Y %H:%M:%S"))
+        self.root.after(1000, self._update_clock)
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = SmartParkingApp(root)
+    root.mainloop()
